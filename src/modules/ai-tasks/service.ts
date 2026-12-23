@@ -12,7 +12,7 @@ import {
 } from 'drizzle-orm';
 
 import { db } from '@/core/db';
-import { aiTask, type AiTask } from '@/config/db/schema';
+import { aiTask, user, type AiTask } from '@/config/db/schema';
 import { consume, revoke } from '@/modules/credits/service';
 import { getUuid } from '@/lib/hash';
 
@@ -203,13 +203,13 @@ export async function getTasks(params: {
 }
 
 /**
- * Find task by ID.
+ * Find task by ID. Deleted tasks count as not found.
  */
 export async function findTask(taskId: string) {
   const [result] = await db()
     .select()
     .from(aiTask)
-    .where(eq(aiTask.id, taskId))
+    .where(and(eq(aiTask.id, taskId), isNull(aiTask.deletedAt)))
     .limit(1);
   return result;
 }
@@ -279,4 +279,67 @@ export async function getUserTasksPage(params: {
     db().select({ n: count() }).from(aiTask).where(where),
   ]);
   return { items: items as AiTask[], total: Number(totals[0]?.n ?? 0) };
+}
+
+/**
+ * One page of every user's tasks for a model, newest first, with the owner's
+ * email. `search` matches part of the email or the exact task id.
+ */
+export async function getModelTasksPage(params: {
+  model: string;
+  page?: number;
+  pageSize?: number;
+  search?: string;
+}): Promise<{
+  items: { task: AiTask; email: string | null }[];
+  total: number;
+}> {
+  const { model, page = 1, pageSize = 20, search } = params;
+  const where = and(
+    eq(aiTask.model, model),
+    isNull(aiTask.deletedAt),
+    search
+      ? or(like(user.email, `%${search}%`), eq(aiTask.id, search))
+      : undefined
+  );
+  const [items, totals] = await Promise.all([
+    db()
+      .select({ task: aiTask, email: user.email })
+      .from(aiTask)
+      .leftJoin(user, eq(aiTask.userId, user.id))
+      .where(where)
+      .orderBy(desc(aiTask.createdAt))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db()
+      .select({ n: count() })
+      .from(aiTask)
+      .leftJoin(user, eq(aiTask.userId, user.id))
+      .where(where),
+  ]);
+  return { items, total: Number(totals[0]?.n ?? 0) };
+}
+
+/**
+ * Delete a finished task and every media link it holds. The row itself stays
+ * (hidden) so the credits spent on it still add up.
+ */
+export async function purgeTask(taskId: string) {
+  const task = await findTask(taskId);
+  if (!task) return;
+  let info: Record<string, unknown> = {};
+  try {
+    info = task.taskInfo ? JSON.parse(task.taskInfo as string) : {};
+  } catch {
+    // Ignore parse errors
+  }
+  delete info.sceneImageUrl;
+  await db()
+    .update(aiTask)
+    .set({
+      deletedAt: new Date(),
+      taskResult: null,
+      taskInfo: JSON.stringify(info),
+    })
+    .where(eq(aiTask.id, taskId));
 }

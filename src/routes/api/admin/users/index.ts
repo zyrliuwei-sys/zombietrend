@@ -5,6 +5,7 @@ import { getAuth } from '@/core/auth';
 import { db } from '@/core/db';
 import { user } from '@/config/db/schema';
 import { getBalance } from '@/modules/credits/service';
+import { getBans } from '@/modules/moderation/service';
 import { hasPermission } from '@/modules/rbac/service';
 import { respErr, respPage } from '@/lib/resp';
 
@@ -56,10 +57,12 @@ async function GET({ request }: { request: Request }) {
       .limit(pageSize)
       .offset(offset);
 
+    const bans = await getBans(users.map((u: (typeof users)[number]) => u.id));
     const withCredits = await Promise.all(
       users.map(async (u: (typeof users)[number]) => ({
         ...u,
         credits: await getBalance(u.id),
+        banReason: bans.get(u.id) ?? null,
       }))
     );
 

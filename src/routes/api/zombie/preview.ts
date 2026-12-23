@@ -3,7 +3,12 @@ import { createFileRoute } from '@tanstack/react-router';
 import { evolinkFromConfigs } from '@/core/ai/evolink';
 import { getAuth } from '@/core/auth';
 import { getAllConfigs } from '@/modules/config/service';
+import { screenPhotos } from '@/modules/content-safety/photos';
 import { screenPrompt } from '@/modules/content-safety/service';
+import {
+  CONSENT_REQUIRED,
+  recordPhotoConsent,
+} from '@/modules/moderation/service';
 import { hasPermission } from '@/modules/rbac/service';
 import {
   countAllPreviews,
@@ -146,6 +151,7 @@ async function POST({ request }: { request: Request }) {
   try {
     const input = parseSceneInput(await request.json());
     if (!input) return respErr('Two JPG, PNG or WebP photos are required');
+    if (!input.consent) return respErr(CONSENT_REQUIRED);
     if (isBlockedDirection(input.direction)) {
       return respErr(DIRECTION_BLOCKED);
     }
@@ -167,6 +173,15 @@ async function POST({ request }: { request: Request }) {
       return withDevice(respErr(SERVICE_BUSY), ids, request);
     }
 
+    const photoUrls = await Promise.all(
+      input.photos.map((photo) => provider.toPublicUrl(photo))
+    );
+    const refused = await screenPhotos(photoUrls, configs, {
+      userId,
+      ipHash: ids.ipHash,
+    });
+    if (refused) return withDevice(respErr(refused), ids, request);
+
     // Seedream has one flat quality tier at full 720×1280, so the still is
     // stored as 'high' and animated as-is. Re-rendering a real face through
     // gpt-image-2 is more likely to trigger the provider's safety filter.
@@ -186,9 +201,14 @@ async function POST({ request }: { request: Request }) {
     });
 
     try {
+      await recordPhotoConsent({
+        userId,
+        ipHash: ids.ipHash,
+        previewId: row.id,
+      });
       const requestId = await submitScene(
         provider,
-        input.photos,
+        photoUrls,
         buildScenePrompt(input.direction, input.size, input.style),
         input.size,
         quality,

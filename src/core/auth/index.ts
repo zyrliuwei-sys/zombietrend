@@ -1,5 +1,6 @@
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { APIError } from 'better-auth/api';
 import { oneTap } from 'better-auth/plugins';
 import { and, eq } from 'drizzle-orm';
 
@@ -13,6 +14,7 @@ import { AUTH_SECRET_PLACEHOLDER, envConfigs } from '@/config';
 import * as schema from '@/config/db/schema';
 import { getAllConfigs } from '@/modules/config/service';
 import { grantForNewUser } from '@/modules/credits/service';
+import { isUserBanned } from '@/modules/moderation/service';
 import { grantRoleForNewUser } from '@/modules/rbac/service';
 import {
   getClientIpFromCtx,
@@ -371,6 +373,26 @@ export function getAuth(configs?: Record<string, string>) {
             }
 
             await sendWelcomeEmail(createdUser, all);
+          },
+        },
+      },
+      session: {
+        create: {
+          // Banned accounts can't sign in by any method (banning also deletes
+          // their open sessions). A failed lookup is logged and let through,
+          // so a database hiccup doesn't lock everyone out.
+          before: async (newSession: any) => {
+            const banned = await isUserBanned(newSession.userId).catch(
+              (error) => {
+                console.error('[auth] ban lookup failed', error);
+                return false;
+              }
+            );
+            if (banned) {
+              throw new APIError('FORBIDDEN', {
+                message: 'This account has been suspended',
+              });
+            }
           },
         },
       },

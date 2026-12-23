@@ -89,7 +89,7 @@ const STYLES: Record<ClipStyle, StyleSpec> = {
   // The original trend: pause → recognise → hug → flashback.
   gun: {
     scene: `Setting: a dark, abandoned city street at dusk, old cars, drifting dust, cold blue-grey light with a warm rim light, shallow depth of field, anamorphic movie look.
-Subject A is the survivor: alive and human, dirty and exhausted, eyes wet with tears, holding a harmless lowered prop in both trembling hands, pointed toward the ground, never used against anyone.
+Subject A is the survivor: alive and human, dirty and exhausted, eyes wet with tears, both empty, trembling hands half raised toward Subject B, holding nothing.
 Subject B has undergone a gentle fantasy transformation, standing a few steps away and facing Subject A: ${ZOMBIE_LOOK}`,
     logline:
       'a tender fantasy transformation story: a survivor recognizes their transformed loved one and they share one last hug.',
@@ -97,7 +97,7 @@ Subject B has undergone a gentle fantasy transformation, standing a few steps aw
       [
         0,
         0.25,
-        'slow push-in on the survivor holding the lowered harmless prop in both shaking hands, tears running down their face, breathing hard; cold blue dusk light, drifting dust.',
+        'slow push-in on the survivor, empty shaking hands half raised, tears running down their face, breathing hard; cold blue dusk light, drifting dust.',
       ],
       [
         0.25,
@@ -107,7 +107,7 @@ Subject B has undergone a gentle fantasy transformation, standing a few steps aw
       [
         0.45,
         0.7,
-        'the survivor sets the harmless prop on the ground; the transformed loved one steps in and gently hugs them, the survivor hugs back, sobbing; the camera slowly circles the embrace.',
+        'the survivor lowers their hands; the transformed loved one steps in and gently hugs them, the survivor hugs back, sobbing; the camera slowly circles the embrace.',
       ],
     ],
     flashbackAt: 0.7,
@@ -280,6 +280,8 @@ export function parseSceneInput(body: any) {
   }
   return {
     photos: photos as string[],
+    /** Visitor ticked "I have permission, no one is under 18". */
+    consent: body?.consent === true,
     direction:
       typeof body?.direction === 'string'
         ? (body.direction as string)
@@ -458,6 +460,11 @@ export function taskView(task: any) {
   };
 }
 
+/** Where a finished video lives in our own storage. */
+export function videoStorageKey(taskId: string) {
+  return `zombie/videos/${taskId}.mp4`;
+}
+
 /** Marks a result whose video still lives on the provider's 24 h link. */
 export const TEMPORARY_RESULT_LIKE = '%"temporary":true%';
 
@@ -476,7 +483,7 @@ export async function persistVideo(taskId: string, taskResult: any) {
     if (!storage) return taskResult;
     const uploaded = await storage.downloadAndUpload({
       url,
-      key: `zombie/videos/${taskId}.mp4`,
+      key: videoStorageKey(taskId),
       contentType: 'video/mp4',
       disposition: 'inline',
     });

@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/core/db';
 import { envConfigs } from '@/config';
 import { config } from '@/config/db/schema';
+import { normalizeSeeApiConfigs } from '@/config/seeapi';
 import { decryptSecret, encryptSecret, isEncryptedSecret } from '@/lib/crypto';
 
 import { getSettings } from './settings';
@@ -145,7 +146,7 @@ export function isMaskedConfigValue(value: string): boolean {
  */
 export async function saveConfigs(configs: ConfigMap) {
   const entries = await Promise.all(
-    Object.entries(configs)
+    Object.entries(normalizeSeeApiConfigs(configs))
       .filter(
         ([name, value]) =>
           !PROTECTED_CONFIG_KEYS.has(name) && !isMaskedConfigValue(value)

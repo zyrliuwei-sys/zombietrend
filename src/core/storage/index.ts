@@ -59,6 +59,9 @@ export interface StorageProvider {
   // get public url for key (optional)
   getPublicUrl?: (options: { key: string; bucket?: string }) => string;
 
+  // delete object; throws on failure, a missing object is fine (optional)
+  deleteFile?: (options: { key: string; bucket?: string }) => Promise<void>;
+
   // upload file
   uploadFile(options: StorageUploadOptions): Promise<StorageUploadResult>;
 
@@ -133,6 +136,15 @@ export class StorageManager {
     const provider = this.ensureDefaultProvider();
     if (!provider.exists) return false;
     return provider.exists(options);
+  }
+
+  // delete object using default provider; throws when it can't be deleted
+  async deleteFile(options: { key: string; bucket?: string }): Promise<void> {
+    const provider = this.ensureDefaultProvider();
+    if (!provider.deleteFile) {
+      throw new Error(`Storage provider '${provider.name}' can't delete files`);
+    }
+    await provider.deleteFile(options);
   }
 
   // get public url using default provider (if supported)

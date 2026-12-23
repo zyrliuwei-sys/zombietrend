@@ -1,3 +1,5 @@
+import { seeApiSettingGroup, seeApiSettings } from '@/config/seeapi';
+
 /**
  * Settings definitions — tabs, groups, and fields.
  *
@@ -178,6 +180,7 @@ export function getSettingGroups(): SettingGroup[] {
       tab: 'ai',
     },
     { name: 'fal', title: 'Fal', description: 'Fal AI API', tab: 'ai' },
+    seeApiSettingGroup,
     {
       name: 'evolink',
       title: 'Evolink',
@@ -188,7 +191,7 @@ export function getSettingGroups(): SettingGroup[] {
       name: 'zombie',
       title: 'Zombie Trend video',
       description:
-        'Two photos → GPT Image 2 zombie scene → Seedance 2.0 story video (uses the Fal key)',
+        'Two photos → Seedream zombie scene → Seedance 2.0 story video (uses the Evolink key)',
       tab: 'ai',
     },
 
@@ -939,6 +942,15 @@ export function getSettings(): Setting[] {
       defaultValue: 'true',
     },
     {
+      name: 'photo_screening_enabled',
+      title: 'Photo screening (SeeAPI NSFW)',
+      type: 'switch',
+      tip: 'Check both photos for nudity, sexual content and sexualized minors before generation. Uses the key in the SeeAPI group; skipped while that is empty. Once it is set, photos that cannot be checked are refused.',
+      group: 'zombie',
+      tab: 'ai',
+      defaultValue: 'true',
+    },
+    {
       name: 'zombie_video_model',
       title: 'Video model',
       type: 'select',
@@ -1078,6 +1090,9 @@ export function getSettings(): Setting[] {
       group: 'evolink',
       tab: 'ai',
     },
+
+    // ─── AI / SeeAPI (photo screening) ───────────────────────────────
+    ...seeApiSettings,
 
     // ─── Analytics / Google Analytics ────────────────────────────────
     {

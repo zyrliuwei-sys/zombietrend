@@ -64,6 +64,24 @@ export class S3Provider implements StorageProvider {
     }
   };
 
+  deleteFile = async (options: { key: string; bucket?: string }) => {
+    const bucket = options.bucket || this.configs.bucket;
+    if (!bucket) throw new Error('Bucket is required');
+    const url = `${this.configs.endpoint}/${bucket}/${options.key}`;
+
+    const { AwsClient } = await import('aws4fetch');
+    const client = new AwsClient({
+      accessKeyId: this.configs.accessKeyId,
+      secretAccessKey: this.configs.secretAccessKey,
+      region: this.configs.region,
+    });
+
+    const response = await client.fetch(new Request(url, { method: 'DELETE' }));
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`File delete failed: ${response.status}`);
+    }
+  };
+
   async uploadFile(
     options: StorageUploadOptions
   ): Promise<StorageUploadResult> {

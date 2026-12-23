@@ -1,3 +1,5 @@
+import { seeApiTestSpec } from '@/config/seeapi';
+
 /**
  * Client-safe spec definitions for settings tests.
  * The server-side runner lives in settings-test.ts and imports these specs.
@@ -26,6 +28,7 @@ export interface TestResult {
 }
 
 export const testSpecs: Record<string, TestSpec> = {
+  seeapi: seeApiTestSpec,
   resend: {
     group: 'resend',
     fields: [

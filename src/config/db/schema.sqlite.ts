@@ -731,3 +731,36 @@ export const zombiePreview = table(
 
 export type ZombiePreview = typeof zombiePreview.$inferSelect;
 export type NewZombiePreview = typeof zombiePreview.$inferInsert;
+
+// ─── Moderation ───────────────────────────────────────────────────────────────
+
+/** Banned accounts: a row blocks sign-in until it is removed. */
+export const userBan = table('user_ban', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => user.id, { onDelete: 'cascade' }),
+  reason: text('reason').notNull(),
+  bannedBy: text('banned_by').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .default(sqliteNowMs)
+    .notNull(),
+});
+
+/** Photo-permission + age confirmation given before each generation. */
+export const photoConsent = table(
+  'photo_consent',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id'),
+    ipHash: text('ip_hash').notNull(),
+    previewId: text('preview_id'),
+    version: text('version').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .default(sqliteNowMs)
+      .notNull(),
+  },
+  (t) => [
+    index('idx_photo_consent_user').on(t.userId, t.createdAt),
+    index('idx_photo_consent_preview').on(t.previewId),
+  ]
+);

@@ -119,3 +119,11 @@ export async function listPendingPreviews(limit = 20) {
     .orderBy(asc(zombiePreview.createdAt))
     .limit(limit);
 }
+
+/** Drop the scene still of the preview a (deleted) task was made from. */
+export async function clearTaskPreviews(taskId: string) {
+  await db()
+    .update(zombiePreview)
+    .set({ sceneImageUrl: null })
+    .where(eq(zombiePreview.taskId, taskId));
+}

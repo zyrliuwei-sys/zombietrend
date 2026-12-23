@@ -15,8 +15,13 @@ import {
   mergeTaskInfo,
 } from '@/modules/ai-tasks/service';
 import { getAllConfigs } from '@/modules/config/service';
+import { screenPhotos } from '@/modules/content-safety/photos';
 import { screenPrompt } from '@/modules/content-safety/service';
 import { getBalance } from '@/modules/credits/service';
+import {
+  CONSENT_REQUIRED,
+  recordPhotoConsent,
+} from '@/modules/moderation/service';
 import { hasPermission } from '@/modules/rbac/service';
 import { respData, respErr } from '@/lib/resp';
 
@@ -32,6 +37,7 @@ import {
   videoSceneQuality,
   videoSpecFor,
 } from './-pipeline';
+import { visitor } from './-preview';
 import {
   ensureProviderFunds,
   isOutOfFunds,
@@ -47,6 +53,7 @@ async function POST({ request }: { request: Request }) {
     const body = await request.json();
     const input = parseSceneInput(body);
     if (!input) return respErr('Two JPG, PNG or WebP photos are required');
+    if (!input.consent) return respErr(CONSENT_REQUIRED);
     if (isBlockedDirection(input.direction)) {
       return respErr(DIRECTION_BLOCKED);
     }
@@ -81,6 +88,20 @@ async function POST({ request }: { request: Request }) {
     const videoSpec = videoSpecFor(configs, length, memory, direction, style);
 
     const prompt = buildScenePrompt(direction, size, style);
+    const { ipHash } = visitor(request);
+    const consentId = await recordPhotoConsent({
+      userId: session.user.id,
+      ipHash,
+    });
+    // Before the task exists, so a refused photo never costs credits.
+    const photoUrls = await Promise.all(
+      photos.map((photo) => provider.toPublicUrl(photo))
+    );
+    const refused = await screenPhotos(photoUrls, configs, {
+      userId: session.user.id,
+      ipHash,
+    });
+    if (refused) return respErr(refused);
     const task = await createTask({
       userId: session.user.id,
       mediaType: AIMediaType.VIDEO,
@@ -93,13 +114,13 @@ async function POST({ request }: { request: Request }) {
     try {
       const imageRequestId = await submitScene(
         provider,
-        photos,
+        photoUrls,
         prompt,
         size,
         videoSceneQuality(configs),
         sceneImageModel(configs)
       );
-      await mergeTaskInfo(task.id, { imageRequestId, videoSpec });
+      await mergeTaskInfo(task.id, { imageRequestId, videoSpec, consentId });
     } catch (error: any) {
       await fail(task.id, error?.message || 'Generate failed');
       if (isOutOfFunds(error)) return respErr(SERVICE_BUSY);

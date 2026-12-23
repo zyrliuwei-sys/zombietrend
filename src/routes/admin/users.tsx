@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { Coins, MoreHorizontal, Shield } from 'lucide-react';
+import { Ban, Coins, MoreHorizontal, Shield } from 'lucide-react';
 import { toast } from 'sonner';
 
 import {
@@ -48,6 +48,7 @@ interface User {
   credits: number;
   utmSource: string;
   ip: string;
+  banReason: string | null;
 }
 
 interface RoleInfo {
@@ -80,6 +81,10 @@ function UsersPage() {
   );
   const [creditsAmount, setCreditsAmount] = useState('');
   const [creditsDesc, setCreditsDesc] = useState('');
+
+  // Ban dialog
+  const [banningUser, setBanningUser] = useState<User | null>(null);
+  const [banReason, setBanReason] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 300);
@@ -166,6 +171,22 @@ function UsersPage() {
     });
   }
 
+  const banMutation = useMutation({
+    mutationFn: (vars: { userId: string; banned: boolean; reason?: string }) =>
+      apiPost('/api/admin/users/ban', vars),
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.banned
+          ? m['admin.users.ban_done']()
+          : m['admin.users.unban_done']()
+      );
+      setBanningUser(null);
+      setBanReason('');
+      queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+
   const assignRoleMutation = useMutation({
     mutationFn: (roleId: string) =>
       apiPost('/api/admin/roles/assign', {
@@ -218,6 +239,14 @@ function UsersPage() {
             </AvatarFallback>
           </Avatar>
           <span className="font-medium">{u.name || '—'}</span>
+          {u.banReason !== null && (
+            <span
+              title={u.banReason}
+              className="bg-destructive/10 text-destructive inline-flex rounded-md px-2 py-0.5 text-xs font-medium"
+            >
+              {m['admin.users.banned']()}
+            </span>
+          )}
         </div>
       ),
     },
@@ -284,6 +313,18 @@ function UsersPage() {
             <DropdownMenuItem onClick={() => openRoleDialog(u)}>
               <Shield className="size-4" />
               {m['admin.users.manage_roles_title']()}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() =>
+                u.banReason === null
+                  ? setBanningUser(u)
+                  : banMutation.mutate({ userId: u.id, banned: false })
+              }
+            >
+              <Ban className="size-4" />
+              {u.banReason === null
+                ? m['admin.users.ban']()
+                : m['admin.users.unban']()}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -361,6 +402,64 @@ function UsersPage() {
               {m['admin.roles.cancel']()}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Ban Dialog */}
+      <Dialog
+        open={!!banningUser}
+        onOpenChange={(v) => !v && setBanningUser(null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{m['admin.users.ban']()}</DialogTitle>
+            <DialogDescription>
+              {m['admin.users.ban_description']({
+                name: banningUser?.email ?? '',
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!banningUser) return;
+              banMutation.mutate({
+                userId: banningUser.id,
+                banned: true,
+                reason: banReason,
+              });
+            }}
+          >
+            <div className="space-y-1.5">
+              <label htmlFor="ban-reason" className="text-sm font-medium">
+                {m['admin.users.ban_reason']()}
+              </label>
+              <Input
+                id="ban-reason"
+                value={banReason}
+                maxLength={500}
+                onChange={(e) => setBanReason(e.target.value)}
+                placeholder={m['admin.users.ban_reason_placeholder']()}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBanningUser(null)}
+              >
+                {m['admin.roles.cancel']()}
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={!banReason.trim() || banMutation.isPending}
+              >
+                {m['admin.users.ban']()}
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

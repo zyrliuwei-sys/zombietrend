@@ -75,9 +75,9 @@ const styleImages: Record<ClipStyle, string> = {
 const coupleImage = '/imgs/generated/zt-couple.jpg';
 const dogImage = '/imgs/generated/zt-dog.jpg';
 const catImage = '/imgs/generated/zt-cat.jpg';
-// The four beats are cut from one Seedance story clip (same two people).
+// The first three beats are cut from the mobile hero loop (same two people).
 const beatImages = {
-  aim: '/imgs/generated/zt-beat-aim.jpg',
+  tears: '/imgs/generated/zt-beat-tears.jpg',
   recognise: '/imgs/generated/zt-beat-recognise.jpg',
   hug: '/imgs/generated/zt-beat-hug.jpg',
   remember: '/imgs/generated/zt-beat-remember.jpg',
@@ -93,7 +93,7 @@ const STILL_VIDEOS: Record<string, string> = {
   [coupleImage]: '/videos/zt-couple.mp4',
   [dogImage]: '/videos/zt-dog.mp4',
   [catImage]: '/videos/zt-cat.mp4',
-  [beatImages.aim]: '/videos/zt-beat-aim.mp4',
+  [beatImages.tears]: '/videos/zt-beat-tears.mp4',
   [beatImages.recognise]: '/videos/zt-beat-recognise.mp4',
   [beatImages.hug]: '/videos/zt-beat-hug.mp4',
   [beatImages.remember]: '/videos/zt-beat-remember.mp4',
@@ -171,8 +171,8 @@ function OptImage({
   return video ? <MotionStill video={video}>{still}</MotionStill> : still;
 }
 
-// Unedited generator output shown under the hero, so visitors see the paid
-// product before buying (no free videos are given away). AI-generated
+// Excerpts of real generator output (trimmed to the hug and the memory, no
+// weapon on screen) shown under the hero, so visitors see the paid product before buying (no free videos are given away). AI-generated
 // people; files in public/videos/examples/. The section hides when empty.
 const exampleVideos = [
   {
@@ -221,6 +221,8 @@ const FREE_PREVIEW_USED = 'FREE_PREVIEW_USED';
 const FREE_PREVIEW_PAUSED = 'FREE_PREVIEW_PAUSED';
 const DIRECTION_BLOCKED = 'DIRECTION_BLOCKED';
 const CONTENT_BLOCKED = 'CONTENT_BLOCKED';
+const PHOTO_BLOCKED = 'PHOTO_BLOCKED';
+const PHOTO_CHECK_FAILED = 'PHOTO_CHECK_FAILED';
 // Our provider account ran out of balance: not the visitor's fault.
 const SERVICE_BUSY = 'SERVICE_BUSY';
 
@@ -565,6 +567,7 @@ export function ZombieTrendPage() {
       apiPost<ClipPreview>('/api/zombie/preview', {
         photoA: await toDataUrl(photoA!),
         photoB: await toDataUrl(photoB!),
+        consent,
         direction: direction.trim() || undefined,
         size,
         style,
@@ -638,6 +641,7 @@ export function ZombieTrendPage() {
       apiPost<ClipTask>('/api/zombie/generate', {
         photoA: await toDataUrl(photoA!),
         photoB: await toDataUrl(photoB!),
+        consent,
         direction: direction.trim() || undefined,
         size,
         style,
@@ -802,7 +806,11 @@ export function ZombieTrendPage() {
         ? m['zombie.create.service_busy']()
         : e?.message === CONTENT_BLOCKED
           ? m['zombie.create.content_blocked']()
-          : e?.message;
+          : e?.message === PHOTO_BLOCKED
+            ? m['zombie.create.photo_blocked']()
+            : e?.message === PHOTO_CHECK_FAILED
+              ? m['zombie.create.photo_check_failed']()
+              : e?.message;
   const blockedNote =
     [generate.error, makePreview.error].some(
       (e) => e?.message === DIRECTION_BLOCKED
@@ -1345,9 +1353,9 @@ export function ZombieTrendPage() {
             {(
               [
                 [
-                  beatImages.aim,
-                  m['zombie.story.aim.title'],
-                  m['zombie.story.aim.text'],
+                  beatImages.tears,
+                  m['zombie.story.tears.title'],
+                  m['zombie.story.tears.text'],
                 ],
                 [
                   beatImages.recognise,
