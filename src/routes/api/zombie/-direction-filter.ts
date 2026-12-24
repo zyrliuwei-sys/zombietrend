@@ -5,7 +5,10 @@
  * layer; this one just stops the obvious attempts early.
  */
 
+import { screenText } from '@/modules/content-safety/screening';
+
 export const DIRECTION_BLOCKED = 'DIRECTION_BLOCKED';
+export const NOTE_CHECK_FAILED = 'NOTE_CHECK_FAILED';
 
 // Whole-word matches (English / Spanish / Portuguese) on normalized text.
 const WORDS = [
@@ -247,4 +250,15 @@ export function isBlockedDirection(direction?: string) {
   if (PHRASES.some((p) => spaced.includes(` ${p} `))) return true;
   const compact = text.replace(/ /g, '');
   return COMPACT.some((w) => compact.includes(w));
+}
+
+/** SeeAPI's verdict on the note, as the error to return (null = fine). */
+export async function refuseNote(
+  direction: string | undefined,
+  configs: Record<string, string>,
+  context: { userId?: string | null; ipHash?: string }
+) {
+  const verdict = await screenText(direction, configs, context);
+  if (!verdict) return null;
+  return verdict === 'blocked' ? DIRECTION_BLOCKED : NOTE_CHECK_FAILED;
 }

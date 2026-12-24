@@ -223,6 +223,7 @@ const DIRECTION_BLOCKED = 'DIRECTION_BLOCKED';
 const CONTENT_BLOCKED = 'CONTENT_BLOCKED';
 const PHOTO_BLOCKED = 'PHOTO_BLOCKED';
 const PHOTO_CHECK_FAILED = 'PHOTO_CHECK_FAILED';
+const NOTE_CHECK_FAILED = 'NOTE_CHECK_FAILED';
 // Our provider account ran out of balance: not the visitor's fault.
 const SERVICE_BUSY = 'SERVICE_BUSY';
 
@@ -810,7 +811,9 @@ export function ZombieTrendPage() {
             ? m['zombie.create.photo_blocked']()
             : e?.message === PHOTO_CHECK_FAILED
               ? m['zombie.create.photo_check_failed']()
-              : e?.message;
+              : e?.message === NOTE_CHECK_FAILED
+                ? m['zombie.create.note_check_failed']()
+                : e?.message;
   const blockedNote =
     [generate.error, makePreview.error].some(
       (e) => e?.message === DIRECTION_BLOCKED

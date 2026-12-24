@@ -15,7 +15,7 @@ import {
   mergeTaskInfo,
 } from '@/modules/ai-tasks/service';
 import { getAllConfigs } from '@/modules/config/service';
-import { screenPhotos } from '@/modules/content-safety/photos';
+import { screenPhotos } from '@/modules/content-safety/screening';
 import { screenPrompt } from '@/modules/content-safety/service';
 import { getBalance } from '@/modules/credits/service';
 import {
@@ -25,7 +25,11 @@ import {
 import { hasPermission } from '@/modules/rbac/service';
 import { respData, respErr } from '@/lib/resp';
 
-import { DIRECTION_BLOCKED, isBlockedDirection } from './-direction-filter';
+import {
+  DIRECTION_BLOCKED,
+  isBlockedDirection,
+  refuseNote,
+} from './-direction-filter';
 import {
   buildScenePrompt,
   fail,
@@ -93,7 +97,12 @@ async function POST({ request }: { request: Request }) {
       userId: session.user.id,
       ipHash,
     });
-    // Before the task exists, so a refused photo never costs credits.
+    // Before the task exists, so a refused note or photo never costs credits.
+    const refusedNote = await refuseNote(direction, configs, {
+      userId: session.user.id,
+      ipHash,
+    });
+    if (refusedNote) return respErr(refusedNote);
     const photoUrls = await Promise.all(
       photos.map((photo) => provider.toPublicUrl(photo))
     );

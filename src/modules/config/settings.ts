@@ -943,9 +943,9 @@ export function getSettings(): Setting[] {
     },
     {
       name: 'photo_screening_enabled',
-      title: 'Photo screening (SeeAPI NSFW)',
+      title: 'Content screening (SeeAPI NSFW)',
       type: 'switch',
-      tip: 'Check both photos for nudity, sexual content and sexualized minors before generation. Uses the key in the SeeAPI group; skipped while that is empty. Once it is set, photos that cannot be checked are refused.',
+      tip: 'Check the note, both photos, the generated still and the finished video. Uses the key in the SeeAPI group; skipped while that is empty. Once it is set, anything that cannot be checked is held back and refunded.',
       group: 'zombie',
       tab: 'ai',
       defaultValue: 'true',

@@ -13,6 +13,10 @@
  * flight, `processing` = video in flight. Moving pending→processing is
  * claimed atomically so concurrent polls never submit step 2 twice.
  *
+ * With SeeAPI screening on, the still must pass before it is shown or
+ * animated, and the video must pass before the task succeeds; a clip that is
+ * flagged, or can't be checked, fails and refunds.
+ *
  * Polls come from the browser while the page is open and from the
  * every-minute cron sweep (`/api/zombie/cron`), so a task finishes even if
  * the buyer closes the tab. Finished videos are copied to R2 because Evolink
@@ -45,6 +49,13 @@ import {
   mergeTaskInfo,
   updateTask,
 } from '@/modules/ai-tasks/service';
+import { getAllConfigs } from '@/modules/config/service';
+import {
+  contentScreeningEnabled,
+  readVideoCheck,
+  screenScene,
+  startVideoCheck,
+} from '@/modules/content-safety/screening';
 import { getStorage } from '@/modules/storage/service';
 import {
   PreviewStatus,
@@ -52,7 +63,7 @@ import {
   type findPreview,
 } from '@/modules/zombie-preview/service';
 
-import { userFacingError } from './-provider-funds';
+import { CONTENT_BLOCKED, userFacingError } from './-provider-funds';
 
 // Admin can switch to 'seedance-2.0-image-to-video' (sharper; credits are
 // priced at the standard rate either way — see config/zombie-pricing.ts).
@@ -429,6 +440,9 @@ type Info = {
   error?: string;
   persistAttempts?: number;
   motionClaimedAt?: number;
+  /** SeeAPI check of the finished video, and when screening first stalled. */
+  videoCheckId?: string | null;
+  checkingSince?: number | null;
   costUsd?: number;
 };
 
@@ -559,6 +573,54 @@ export async function fail(taskId: string, message: string) {
   });
 }
 
+// How long a finished still or video waits for its safety check (it may be an
+// outage) before we give up, fail and refund.
+const CHECK_TIMEOUT_MS = 15 * 60 * 1000;
+const CHECK_UNAVAILABLE = 'Safety check unavailable';
+
+/**
+ * One poll of a safety check. `pending` = ask again on the next poll,
+ * `unavailable` = no verdict for too long. Never lets an unchecked file pass.
+ */
+async function pollCheck(
+  taskId: string,
+  since: number | null | undefined,
+  run: () => Promise<'pending' | 'passed' | 'blocked'>
+): Promise<'pending' | 'passed' | 'blocked' | 'unavailable'> {
+  let verdict: 'pending' | 'passed' | 'blocked' = 'pending';
+  try {
+    verdict = await run();
+  } catch (error) {
+    console.error('[content-safety] check will be retried', taskId, error);
+    // Start a new check next time rather than re-reading a failed one.
+    await mergeTaskInfo(taskId, { videoCheckId: null });
+  }
+  if (verdict !== 'pending') {
+    await mergeTaskInfo(taskId, { checkingSince: null });
+    return verdict;
+  }
+  if (!since) {
+    await mergeTaskInfo(taskId, { checkingSince: Date.now() });
+  } else if (Date.now() - since > CHECK_TIMEOUT_MS) {
+    return 'unavailable';
+  }
+  return 'pending';
+}
+
+async function checkVideo(
+  taskId: string,
+  url: string,
+  checkId: string | null | undefined,
+  configs: Record<string, string>
+) {
+  if (!contentScreeningEnabled(configs)) return 'passed' as const;
+  if (checkId) return readVideoCheck(checkId, configs, { taskId });
+  await mergeTaskInfo(taskId, {
+    videoCheckId: await startVideoCheck(url, configs),
+  });
+  return 'pending' as const;
+}
+
 /**
  * Advance a pipeline task by one poll. Safe to call repeatedly/concurrently.
  */
@@ -566,8 +628,10 @@ export async function advance(taskId: string, provider: EvolinkProvider) {
   let task = await findTask(taskId);
   if (!task) throw new Error('Task not found');
   const info = parseJson<Info>(task.taskInfo);
+  const context = { taskId, userId: task.userId };
 
   try {
+    const configs = await getAllConfigs();
     // Stage 1: scene image
     if (task.status === AITaskStatus.PENDING && info.imageRequestId) {
       const res = await provider.getTask(info.imageRequestId);
@@ -575,14 +639,25 @@ export async function advance(taskId: string, provider: EvolinkProvider) {
         await fail(taskId, taskError(res, 'Scene image generation failed'));
       } else if (res.status === 'completed') {
         const sceneImageUrl = res.results?.[0];
+        const verdict =
+          sceneImageUrl &&
+          (await pollCheck(taskId, info.checkingSince, () =>
+            screenScene(sceneImageUrl, configs, context)
+          ));
         if (!sceneImageUrl) {
           await fail(taskId, 'Scene image generation returned no image');
+        } else if (verdict === 'blocked' || verdict === 'unavailable') {
+          await fail(
+            taskId,
+            verdict === 'blocked' ? CONTENT_BLOCKED : CHECK_UNAVAILABLE
+          );
         } else if (
-          await claimTaskStatus(
+          verdict === 'passed' &&
+          (await claimTaskStatus(
             taskId,
             AITaskStatus.PENDING,
             AITaskStatus.PROCESSING
-          )
+          ))
         ) {
           await mergeTaskInfo(taskId, { costUsd: res.usage?.cost?.usd });
           // A failed submit is final, network error or not: no video job
@@ -606,9 +681,20 @@ export async function advance(taskId: string, provider: EvolinkProvider) {
         await fail(taskId, taskError(res, 'Video generation failed'));
       } else if (res.status === 'completed') {
         const url = res.results?.[0];
+        const verdict =
+          url &&
+          (await pollCheck(taskId, info.checkingSince, () =>
+            checkVideo(taskId, url, info.videoCheckId, configs)
+          ));
         if (!url) {
           await fail(taskId, 'Video generation returned no video');
-        } else {
+        } else if (verdict === 'blocked' || verdict === 'unavailable') {
+          // Never copied to our storage, so there is nothing to delete.
+          await fail(
+            taskId,
+            verdict === 'blocked' ? CONTENT_BLOCKED : CHECK_UNAVAILABLE
+          );
+        } else if (verdict === 'passed') {
           // Actual Evolink spend (scene + video), to check the 7× markup.
           await mergeTaskInfo(taskId, {
             costUsd: (info.costUsd ?? 0) + (res.usage?.cost?.usd ?? 0),
@@ -651,12 +737,24 @@ export async function advancePreview(
   if (row.status !== PreviewStatus.PENDING || !row.requestId) return;
   try {
     const url = await queryScene(provider, row.requestId);
-    if (url) {
-      await updatePreview(row.id, {
-        status: PreviewStatus.SUCCESS,
-        sceneImageUrl: url,
+    if (!url) return;
+    let verdict: 'passed' | 'blocked';
+    try {
+      verdict = await screenScene(url, await getAllConfigs(), {
+        userId: row.userId,
+        ipHash: row.ipHash,
       });
+    } catch (error) {
+      console.error('[content-safety] preview check failed', row.id, error);
+      const age = Date.now() - new Date(row.createdAt as any).getTime();
+      if (age < CHECK_TIMEOUT_MS) return; // retried on the next poll
+      throw new Error(CHECK_UNAVAILABLE);
     }
+    if (verdict === 'blocked') throw new Error(CONTENT_BLOCKED);
+    await updatePreview(row.id, {
+      status: PreviewStatus.SUCCESS,
+      sceneImageUrl: url,
+    });
   } catch (error: any) {
     if (isTransient(error)) return;
     await updatePreview(row.id, {

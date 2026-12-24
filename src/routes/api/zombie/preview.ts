@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { evolinkFromConfigs } from '@/core/ai/evolink';
 import { getAuth } from '@/core/auth';
 import { getAllConfigs } from '@/modules/config/service';
-import { screenPhotos } from '@/modules/content-safety/photos';
+import { screenPhotos } from '@/modules/content-safety/screening';
 import { screenPrompt } from '@/modules/content-safety/service';
 import {
   CONSENT_REQUIRED,
@@ -21,7 +21,11 @@ import {
 import { enforceMinIntervalRateLimit } from '@/lib/rate-limit';
 import { respData, respErr } from '@/lib/resp';
 
-import { DIRECTION_BLOCKED, isBlockedDirection } from './-direction-filter';
+import {
+  DIRECTION_BLOCKED,
+  isBlockedDirection,
+  refuseNote,
+} from './-direction-filter';
 import {
   advancePreview,
   buildScenePrompt,
@@ -172,6 +176,12 @@ async function POST({ request }: { request: Request }) {
     if (!(await ensureProviderFunds(provider, { sceneOnly: true }))) {
       return withDevice(respErr(SERVICE_BUSY), ids, request);
     }
+
+    const refusedNote = await refuseNote(input.direction, configs, {
+      userId,
+      ipHash: ids.ipHash,
+    });
+    if (refusedNote) return withDevice(respErr(refusedNote), ids, request);
 
     const photoUrls = await Promise.all(
       input.photos.map((photo) => provider.toPublicUrl(photo))

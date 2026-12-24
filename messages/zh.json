@@ -940,7 +940,7 @@
   "zombie.create.free_used": "今天的免费预览已用完。完整的带音效视频 {price} 起（一次性付款，无需订阅），或明天再来免费试。",
   "zombie.create.free_paused": "完整的带音效丧尸视频 {price} 起：选好套餐付款后立即开始生成。一次性付款，无需订阅。",
   "zombie.create.direction_blocked": "这条描述不被允许。请避免色情或血腥内容。",
-  "zombie.create.content_blocked": "图片服务商的安全检查拦截了这次请求。请更换照片，或尝试更温和的故事风格。",
+  "zombie.create.content_blocked": "自动安全检查拦截了这次请求，已扣除的积分会退回。请更换照片，或尝试更温和的故事风格。",
   "zombie.create.hint": "上传两张照片并勾选授权确认即可开始。",
   "zombie.create.ready": "照片已就绪。免费画面预览不到 1 分钟，完整视频约 3-5 分钟。",
   "zombie.create.ready_paid": "照片已就绪。完整的带音效视频约需 3-5 分钟。",
@@ -1137,11 +1137,12 @@
   "admin.videos.search": "按邮箱或视频 ID 搜索",
   "zombie.create.photo_blocked": "有照片没有通过安全检查，请更换照片。没有扣除积分。",
   "zombie.create.photo_check_failed": "暂时无法检查照片，请几分钟后再试，或换一张更大、更清晰的照片。没有扣除积分。",
-  "admin.settings.fields.photo_screening_enabled": "照片审核（SeeAPI NSFW）",
+  "admin.settings.fields.photo_screening_enabled": "内容审核（SeeAPI NSFW）",
   "admin.settings.groups.seeapi.title": "SeeAPI",
   "admin.settings.fields.seeapi_base_url": "接口地址",
   "admin.settings.fields.seeapi_api_key": "API 密钥",
-  "admin.settings.groups.seeapi.description": "照片安全检查。到 seeapi.com/keys 创建密钥，保存后点“测试”",
+  "admin.settings.groups.seeapi.description": "检查文字、照片、生成画面和成片。到 seeapi.com/keys 创建密钥，保存后点“测试”",
   "admin.settings.fields.zombie_scene_model": "画面图片模型",
-  "admin.settings.fields.zombie_free_preview_enabled": "免费预览"
+  "admin.settings.fields.zombie_free_preview_enabled": "免费预览",
+  "zombie.create.note_check_failed": "暂时无法检查文字说明，请几分钟后再试。没有扣除积分。"
 }

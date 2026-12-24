@@ -940,7 +940,7 @@
   "zombie.create.free_used": "You've used today's free preview. Make the full video with sound from {price} (one-time, no subscription), or come back tomorrow.",
   "zombie.create.free_paused": "Make the full zombie video with sound from {price}: pick a pack, then your video starts right away. One-time payment, no subscription.",
   "zombie.create.direction_blocked": "This note isn't allowed. Please keep it non-sexual and non-graphic.",
-  "zombie.create.content_blocked": "This request was blocked by the image provider's safety checks. Please try different photos or a gentler story style.",
+  "zombie.create.content_blocked": "This request was stopped by an automated safety check. Any credits used have been refunded. Please try different photos or a gentler story style.",
   "zombie.create.hint": "Add both photos and confirm consent to start.",
   "zombie.create.ready": "Both photos are set. The free scene preview takes under a minute; the full video about 3-5 minutes.",
   "zombie.create.ready_paid": "Both photos are set. The full video with sound takes about 3-5 minutes.",
@@ -1137,11 +1137,12 @@
   "admin.videos.search": "Search by email or video ID",
   "zombie.create.photo_blocked": "one of these photos didn't pass our safety check. Please use different photos. You haven't been charged.",
   "zombie.create.photo_check_failed": "we couldn't check your photos right now. Please try again in a few minutes, or use a larger, clearer photo. You haven't been charged.",
-  "admin.settings.fields.photo_screening_enabled": "Photo screening (SeeAPI NSFW)",
+  "admin.settings.fields.photo_screening_enabled": "Content screening (SeeAPI NSFW)",
   "admin.settings.groups.seeapi.title": "SeeAPI",
   "admin.settings.fields.seeapi_base_url": "Base URL",
   "admin.settings.fields.seeapi_api_key": "API Key",
-  "admin.settings.groups.seeapi.description": "Photo safety check. Create a key at seeapi.com/keys, save it, then press Test",
+  "admin.settings.groups.seeapi.description": "Safety check for notes, photos, stills and videos. Create a key at seeapi.com/keys, save it, then press Test",
   "admin.settings.fields.zombie_scene_model": "Scene image model",
-  "admin.settings.fields.zombie_free_preview_enabled": "Free preview"
+  "admin.settings.fields.zombie_free_preview_enabled": "Free preview",
+  "zombie.create.note_check_failed": "we couldn't check your note right now. Please try again in a few minutes. You haven't been charged."
 }

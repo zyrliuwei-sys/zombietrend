@@ -34,7 +34,11 @@ import {
 } from '@/modules/zombie-preview/service';
 import { respData, respErr } from '@/lib/resp';
 
-import { DIRECTION_BLOCKED, isBlockedDirection } from './-direction-filter';
+import {
+  DIRECTION_BLOCKED,
+  isBlockedDirection,
+  refuseNote,
+} from './-direction-filter';
 import {
   fail,
   meetsQuality,
@@ -116,6 +120,8 @@ async function POST({ request }: { request: Request }) {
     ) {
       return respErr(SERVICE_BUSY);
     }
+    const refusedNote = await refuseNote(direction, configs, { userId });
+    if (refusedNote) return respErr(refusedNote);
     // The preview's scene was composed for its style; the video must match.
     const videoSpec = videoSpecFor(
       configs,
